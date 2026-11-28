@@ -1,5 +1,0 @@
-P09 demo device: cpu
-DINO resize 800/1333; caption tokens 27
-Loaded YOLOv8n and GroundingDINO from local weights.
-* Running on local URL:  http://127.0.0.1:7860
-* To create a public link, set `share=True` in `launch()`.

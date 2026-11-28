@@ -79,12 +79,11 @@ bash run_all.sh
 bash run_all.sh --replay
 ```
 
-## Gradio demos
+## Google Colab Gradio demo
 
-- **Colab live demo:** Open the demo section, run **1. Prepare demo** once per runtime, and allow the Drive mount. After **Demo ready**, run **2. Show demo** to open the embedded interface. Use **Show demo** alone to reopen it during the same session. [Open demo cells in Colab](https://colab.research.google.com/github/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection/blob/main/P09_Open_Vocabulary_Detection.ipynb#scrollTo=P09PrepareDemo)
-- **Windows offline demo:** While online, extract the repository and run `windows/setup.bat`. Download the run configuration, YOLOv8n `best.pt`, and the complete GroundingDINO directory with its processor and tokenizer. Preserve the paths in the demo guide, then double-click `windows/launch.bat`. The launcher uses CUDA when available and falls back to CPU. [Windows setup and Drive download links](demo/README.md)
+Open the demo section, run **1. Prepare demo** once per runtime, and allow the Drive mount. After **Demo ready**, run **2. Show demo** to open the embedded interface. Use **Show demo** alone to reopen it during the same session. [Open demo cells in Colab](https://colab.research.google.com/github/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection/blob/main/P09_Open_Vocabulary_Detection.ipynb#scrollTo=P09PrepareDemo)
 
-Both interfaces accept a sample or uploaded image and show side-by-side boxes, confidence scores, counts, and per-image timings. The benchmark section displays the fixed validation results. [Demo interface screenshot](demo/proxy-detections.png) · [Sample licenses](demo/samples/README.md)
+The interface accepts a sample or uploaded image and shows side-by-side boxes, confidence scores, counts, and per-image timings. The benchmark section displays the fixed validation results. [Colab demo guide](demo/README.md) · [Demo interface screenshot](demo/proxy-detections.png) · [Sample licenses](demo/samples/README.md)
 
 ## Limitations
 

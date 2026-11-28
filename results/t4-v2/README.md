@@ -27,4 +27,4 @@ P09_CONFIG=results/t4-v2/config.json python src/evaluate.py \
   --thresholds /path/to/local-run-copy/thresholds.json --methods yolo A B C
 ```
 
-Both downloaded Drive YOLO checkpoints loaded locally. The offline Gradio test used Drive's best.pt and processor files with a locally staged copy of the pinned public GroundingDINO checkpoint. The Drive run also saved a demo image after both models ran on Colab.
+Both downloaded Drive YOLO checkpoints loaded locally. The local Linux Gradio verification used Drive's best.pt and processor files with a locally staged copy of the pinned public GroundingDINO checkpoint. The Drive run also saved a demo image after both models ran on Colab.
