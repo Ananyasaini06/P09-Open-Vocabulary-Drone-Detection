@@ -2,7 +2,6 @@
 
 **UCS532 Computer Vision**
 
-Ananya Saini — 1024030146 · Shambhavi Chaudhary — 1024030885
 
 ## Research question
 
@@ -94,7 +93,7 @@ The benchmark covers a subset of one drone dataset and ten known classes. It doe
 ## Individual contributions
 
 - **Ananya Saini (1024030146):** Coordinated the project, made experiment decisions, ran the Colab GPU training, reviewed results, and tested the Gradio demonstration.
-- **Shambhavi Chaudhary (1024030885):** Individual contributions pending team confirmation.
+
 
 ## Credits and AI Assistance
 
@@ -103,4 +102,4 @@ The benchmark covers a subset of one drone dataset and ten known classes. It doe
 - PyTorch and torchvision support training and inference, pycocotools supplies COCO evaluation, NumPy and Pillow support data and image processing, Matplotlib generates the plots, and Gradio serves the demo. OpenCV, pandas, and PyYAML are supporting dependencies listed in the environment files. [PyTorch](https://pytorch.org/) · [Torchvision](https://github.com/pytorch/vision) · [COCO API](https://github.com/cocodataset/cocoapi) · [NumPy](https://numpy.org/) · [Pillow](https://python-pillow.org/) · [Matplotlib](https://matplotlib.org/) · [Gradio](https://www.gradio.app/)
 - The demo uses credited Wikimedia Commons sample photos, and the report uses the CVPR author kit. [Photo credits](demo/samples/README.md) · [CVPR author kit](https://github.com/cvpr-org/author-kit)
 
-OpenAI Codex assisted with experiment planning, code and demo implementation, testing and troubleshooting, results verification, and drafting project documentation.
+OpenAI Codex assisted with experiment planning, code and drafting project documentation.
