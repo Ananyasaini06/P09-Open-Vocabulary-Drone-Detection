@@ -29,14 +29,11 @@ project/
 
 The offline launcher loads those files from disk. The sample photos are bundled in the project ZIP and covered by [their Wikimedia licenses and attribution](samples/README.md).
 
-## Google Colab, temporary public link
+## Google Colab, embedded demo
 
-1. Open [the P09 notebook](https://colab.research.google.com/github/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection/blob/main/P09_Open_Vocabulary_Detection.ipynb). For GPU, choose **Runtime → Change runtime type → T4 GPU**. A CPU runtime also works, with slower predictions.
-2. Scroll to **Live Gradio Demo — run only the cell below** and click that cell’s **▶**. Approve the Drive mount. This cell reads the saved `t4-v2` weights and loads each detector once for the session.
-3. Wait for **Running on public URL**, open the temporary `gradio.live` link. If the public tunnel fails, the notebook opens the same server inside Colab. Select a sample or upload an image, then click **Analyze Image**. The cell returns once the link is ready. Disconnect the Colab runtime when you finish. Re-running the cell while the server is active returns its existing link.
-4. Startup and error output is saved in `MyDrive/P09/runs/t4-v2/demo_logs/`.
+Open the [P09 notebook](https://colab.research.google.com/github/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection/blob/main/P09_Open_Vocabulary_Detection.ipynb#scrollTo=P09PrepareDemo). Run **1. Prepare demo** once per runtime and approve the Drive mount. Wait for **Demo ready**. Run **2. Show demo** to display the interface. Reopening the interface uses the running server and loaded models.
 
-The first launch can need internet for missing dependencies and the Gradio tunnel. Installed, importable dependencies skip pip. Model assets are copied once to local Colab storage for the session. The cell prints startup stages and warns when a stage is quiet for 20 seconds. The T4 benchmark section shows the published aggregate metrics and plots. The tunnel is public while the session runs, so use the bundled samples or another image you can show publicly.
+Setup logs are saved in `MyDrive/P09/runs/t4-v2/demo_logs/`. Disconnect the runtime when finished.
 
 ## Verified preview
 
