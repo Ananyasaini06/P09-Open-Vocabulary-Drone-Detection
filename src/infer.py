@@ -17,6 +17,9 @@ def yolo_predictor(checkpoint, config, device):
     from ultralytics import YOLO
 
     model = YOLO(str(checkpoint))
+    expected_names = {index: name for index, (name, _) in enumerate(config["classes"])}
+    if model.names != expected_names:
+        raise ValueError("YOLO weights do not contain the ten configured VisDrone classes.")
 
     def predict(image):
         output = model.predict(

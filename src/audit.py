@@ -1,6 +1,5 @@
 """Audit VisDrone labels and explain confidence effects using saved predictions."""
 import argparse
-from settings import load_config
 from collections import Counter
 import csv
 import gzip
@@ -12,6 +11,7 @@ from PIL import Image
 
 from dataset import annotations, paths
 from evaluate import measure, operating_point, truth_for
+from settings import load_config
 
 
 def main():
@@ -54,7 +54,7 @@ def main():
                 summary["objects_under_16px_after_640_resize"] += min(w, h) * 640 / max(width, height) < 16
         print(split, dict(summary), dict(classes))
         with (args.output / f"{split}_label_counts.csv").open("w", newline="") as file:
-            writer = csv.writer(file)
+            writer = csv.writer(file, lineterminator="\n")
             writer.writerow(["class", "instances"])
             writer.writerows((name, classes[name]) for name in names)
 
