@@ -7,11 +7,20 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from packaging.requirements import Requirement
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import bootstrap_colab
 
 
 class TestBootstrap(unittest.TestCase):
+    def test_colab_opencv_5_is_compatible_with_requirements(self):
+        requirements = Path(__file__).resolve().parents[1] / "requirements-colab.txt"
+        opencv, = (Requirement(line) for line in requirements.read_text().splitlines()
+                   if line.startswith("opencv-python"))
+        self.assertIn("5.0.0.93", opencv.specifier)
+        self.assertTrue(bootstrap_colab.protected(opencv.name))
+
     def test_cuda_probe(self):
         torch = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True,
                                                       get_device_name=lambda index: "Tesla T4"),
