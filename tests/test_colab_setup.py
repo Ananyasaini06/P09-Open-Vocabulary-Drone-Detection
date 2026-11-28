@@ -47,6 +47,7 @@ class TestBootstrap(unittest.TestCase):
     def test_demo_setup_accepts_cpu_and_uses_demo_requirements(self):
         with (patch.object(sys, "argv", ["bootstrap_colab.py", "--demo"]),
               patch.object(bootstrap_colab, "check_cuda") as cuda,
+              patch.object(bootstrap_colab, "demo_requirements_ready", return_value=False),
               patch.object(bootstrap_colab, "install_dependencies") as install,
               patch.object(bootstrap_colab.subprocess, "run") as run):
             bootstrap_colab.main()

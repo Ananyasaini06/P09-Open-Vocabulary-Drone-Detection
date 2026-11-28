@@ -1,6 +1,6 @@
 """Verify Colab's existing T4 runtime and install only P09 dependencies."""
 import argparse
-from importlib.metadata import distributions
+from importlib.metadata import PackageNotFoundError, distributions, version
 import json
 from pathlib import Path
 import re
@@ -97,14 +97,40 @@ def install_dependencies(demo=False):
             print("P09 dependencies are already installed.", flush=True)
 
 
+def demo_requirements_ready():
+    from packaging.requirements import Requirement
+
+    project = Path(__file__).resolve().parents[1]
+    for name in ("requirements-colab.txt", "requirements-demo.txt"):
+        for line in (project / name).read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            requirement = Requirement(line)
+            if requirement.marker and not requirement.marker.evaluate():
+                continue
+            try:
+                if version(requirement.name) not in requirement.specifier:
+                    return False
+            except PackageNotFoundError:
+                return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true", help="Check T4 and CUDA without invoking pip.")
     parser.add_argument("--demo", action="store_true", help="Install demo dependencies, accepting a CPU runtime.")
     args = parser.parse_args()
     if args.demo:
+        imports = [sys.executable, "-c", IMPORT_PROBE + "\nimport gradio"]
+        print("Checking demo dependencies…", flush=True)
+        if demo_requirements_ready() and subprocess.run(imports).returncode == 0:
+            print("Demo dependencies already work; skipping pip.", flush=True)
+            return
+        print("Setting up missing or incompatible demo dependencies…", flush=True)
         install_dependencies(demo=True)
-        subprocess.run([sys.executable, "-c", IMPORT_PROBE + "\nimport gradio"], check=True)
+        subprocess.run(imports, check=True)
         return
     check_cuda()
     if not args.check_only:
