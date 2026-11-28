@@ -44,6 +44,16 @@ class TestBootstrap(unittest.TestCase):
                     bootstrap_colab.main()
             self.assertEqual(run.call_count, 1)
 
+    def test_demo_setup_accepts_cpu_and_uses_demo_requirements(self):
+        with (patch.object(sys, "argv", ["bootstrap_colab.py", "--demo"]),
+              patch.object(bootstrap_colab, "check_cuda") as cuda,
+              patch.object(bootstrap_colab, "install_dependencies") as install,
+              patch.object(bootstrap_colab.subprocess, "run") as run):
+            bootstrap_colab.main()
+        cuda.assert_not_called()
+        install.assert_called_once_with(demo=True)
+        self.assertIn("import gradio", run.call_args.args[0][-1])
+
     def test_check_only_does_not_install(self):
         with patch.object(bootstrap_colab.subprocess, "run",
                           return_value=subprocess.CompletedProcess([], 0)) as run:

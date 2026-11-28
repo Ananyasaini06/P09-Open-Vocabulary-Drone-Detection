@@ -15,3 +15,5 @@ __pycache__/
 /artifacts/
 /*.pdf
 /*.pptx
+
+/t4-v2/

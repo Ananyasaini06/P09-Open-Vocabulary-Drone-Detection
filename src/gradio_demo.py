@@ -1,23 +1,39 @@
-"""Compare the saved P09 detectors in a local Gradio interface."""
+"""Compare saved P09 detectors locally or through a temporary Colab link."""
 import argparse
 import json
 import os
 from pathlib import Path
 from time import perf_counter
 
-# All model assets are local and the interface is served on loopback.
+# Both launch modes load weights from disk.
 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                   GRADIO_ANALYTICS_ENABLED="False", YOLO_AUTOINSTALL="False",
-                  ULTRALYTICS_OFFLINE="true")
+                  YOLO_OFFLINE="true")
 
 import gradio as gr
 from PIL import ImageDraw
 import torch
 
 from infer import dino_predictor, yolo_predictor
+from torchvision.ops import nms
+
+
+def select_device(requested):
+    if requested != "auto":
+        return requested
+    if torch.cuda.is_available():
+        try:
+            boxes = torch.tensor([[0., 0., 2., 2.]], device="cuda:0")
+            nms(boxes, torch.ones(1, device="cuda:0"), 0.5).cpu()
+            return "cuda:0"
+        except (RuntimeError, OSError) as error:
+            print(f"CUDA probe failed; using CPU: {error}", flush=True)
+    return "cpu"
 
 
 def build_app(run, device):
+    device = select_device(device)
+    print(f"P09 demo device: {device}", flush=True)
     config = json.loads((run / "config.json").read_text())
     checkpoint = run / "training/yolov8n/weights/best.pt"
     dino_path = run / "models/grounding-dino-tiny"
@@ -32,6 +48,8 @@ def build_app(run, device):
         yolo_predictor(checkpoint, config, device),
         dino_predictor(dino_path.parent, [(name, name) for name in names], config, device),
     ]
+
+    print("Loaded YOLOv8n and GroundingDINO from local weights.", flush=True)
 
     def compare(image, confidence):
         if image is None:
@@ -72,6 +90,9 @@ def build_app(run, device):
             with gr.Column():
                 dino_image = gr.Image(label="GroundingDINO · class names", interactive=False)
                 dino_stats = gr.Textbox(label="GroundingDINO counts and time", interactive=False)
+        samples = Path(__file__).resolve().parents[1] / "demo/samples"
+        gr.Examples(examples=[[str(path)] for path in sorted(samples.glob("*.jpg"))],
+                    inputs=[image], cache_examples=False, label="Aerial samples")
         button.click(compare, [image, confidence], [yolo_image, yolo_stats, dino_image, dino_stats],
                      api_name="compare", concurrency_limit=1)
     return app
@@ -80,6 +101,11 @@ def build_app(run, device):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True, help="Downloaded Drive run directory.")
-    parser.add_argument("--device", default="cpu", help="Use cuda:0 for an available NVIDIA GPU.")
+    parser.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda:0"))
+    parser.add_argument("--share", action="store_true", help="Create a temporary public Gradio link.")
+    parser.add_argument("--open-browser", action="store_true")
     args = parser.parse_args()
-    build_app(args.run_dir.resolve(), args.device).launch(server_name="127.0.0.1", share=False)
+    build_app(args.run_dir.resolve(), args.device).launch(
+        server_name="127.0.0.1", share=args.share, inbrowser=args.open_browser,
+        show_error=True,
+    )

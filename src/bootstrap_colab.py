@@ -67,8 +67,11 @@ def protected(name):
     )
 
 
-def install_dependencies():
-    requirements = Path(__file__).resolve().parents[1] / "requirements-colab.txt"
+def install_dependencies(demo=False):
+    project = Path(__file__).resolve().parents[1]
+    requirements = ["-r", str(project / "requirements-colab.txt")]
+    if demo:
+        requirements += ["-r", str(project / "requirements-demo.txt")]
     versions = {}
     for distribution in distributions():
         name = normalized_name(distribution.metadata["Name"])
@@ -79,7 +82,7 @@ def install_dependencies():
         constraints.write_text("".join(f"{name}=={version}\n" for name, version in sorted(versions.items())))
         report = Path(directory) / "pip-plan.json"
         command = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install",
-                   "--only-binary", ":all:", "--constraint", str(constraints), "-r", str(requirements)]
+                   "--only-binary", ":all:", "--constraint", str(constraints), *requirements]
         subprocess.run([*command, "--dry-run", "--report", str(report)], check=True)
         plan = json.loads(report.read_text())["install"]
         # A missing OpenCV wheel is allowed; existing NumPy/OpenCV versions stay constrained.
@@ -97,7 +100,12 @@ def install_dependencies():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true", help="Check T4 and CUDA without invoking pip.")
+    parser.add_argument("--demo", action="store_true", help="Install demo dependencies, accepting a CPU runtime.")
     args = parser.parse_args()
+    if args.demo:
+        install_dependencies(demo=True)
+        subprocess.run([sys.executable, "-c", IMPORT_PROBE + "\nimport gradio"], check=True)
+        return
     check_cuda()
     if not args.check_only:
         install_dependencies()

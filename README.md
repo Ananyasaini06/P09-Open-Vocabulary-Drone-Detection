@@ -104,3 +104,7 @@ python src/gradio_demo.py --run-dir /path/to/downloaded/t4-v2
 ```
 
 Open the localhost link printed by Gradio. Upload an image, set a common score cutoff, and select **Compare models**. The interface shows rendered detections, counts, and milliseconds per model. After installation it uses local weights and serves the interface on loopback with sharing and analytics disabled. Add `--device cuda:0` when a compatible CUDA runtime is available.
+
+### Viva launch options
+
+For offline Windows setup and the one-cell Colab live demo, see the [viva instructions](demo/README.md). Both launch paths use the saved `t4-v2` models and the included licensed aerial samples.
