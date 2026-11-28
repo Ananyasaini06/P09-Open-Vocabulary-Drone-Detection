@@ -1,6 +1,6 @@
 {
   "seed": 532,
-  "train_images": 1000,
+  "train_images": 2000,
   "development_images": 80,
   "held_out_images": 200,
   "grounding_dino_checkpoint": "IDEA-Research/grounding-dino-tiny",
@@ -54,7 +54,7 @@
       "a motor"
     ]
   ],
-  "yolo_epochs": 30,
+  "yolo_epochs": 40,
   "grounding_dino_revision": "a2bb814dd30d776dcf7e30523b00659f4f141c71",
   "dino_short_edge": 800,
   "dino_long_edge": 1333,
@@ -65,6 +65,6 @@
   "dino_cpu_bfloat16": false,
   "ablation_images": 200,
   "preserve_cpu_held_out": true,
-  "yolo_patience": 7,
-  "yolo_batch": 8
+  "yolo_patience": 10,
+  "yolo_batch": 16
 }

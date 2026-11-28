@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 
+import torch
 from ultralytics import YOLO
 
 from dataset import make_yolo_dataset
@@ -29,6 +30,9 @@ def main():
     dataset = make_yolo_dataset(args.data_root, local / "dataset", setup["splits"],
                                 [name for name, _ in config["classes"]])
     training = args.output / "training"
+    batch_override = training / "batch_override.txt"
+    batch = int(batch_override.read_text()) if batch_override.exists() else config["yolo_batch"]
+    print(f"YOLO batch size: {batch}", flush=True)
     snapshots = training / "resume"
     snapshots.mkdir(parents=True, exist_ok=True)
     pointer = snapshots / "latest"
@@ -78,12 +82,12 @@ def main():
         model.add_callback("on_pretrain_routine_end", restore_stopper)
         model.add_callback("on_model_save", checkpoint)
         if previous:
-            model.train(resume=True, device=0)
+            model.train(resume=True, device=0, batch=batch)
         else:
             model.train(
                 data=str(dataset), project=str(local), name="yolov8n", exist_ok=True,
                 epochs=config["yolo_epochs"], patience=config["yolo_patience"],
-                imgsz=config["yolo_image_size"], batch=config["yolo_batch"],
+                imgsz=config["yolo_image_size"], batch=batch,
                 device=0, seed=config["seed"], deterministic=True, workers=2,
                 amp=True, plots=True, optimizer="AdamW", lr0=0.001,
             )
@@ -102,4 +106,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except torch.cuda.OutOfMemoryError as error:
+        print(f"CUDA out of memory: {error}", flush=True)
+        raise SystemExit(42) from error
