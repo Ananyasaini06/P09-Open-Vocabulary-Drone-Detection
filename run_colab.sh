@@ -12,19 +12,35 @@ export HF_HOME="$P09_WORK/huggingface"
 export PYTHONUNBUFFERED=1
 python="${PYTHON:-python}"
 mkdir -p "$RUN_DIR/logs" "$P09_WORK"
-"$python" -c 'import torch; assert torch.cuda.is_available(), "Select a Colab GPU runtime"; name = torch.cuda.get_device_name(0); assert "T4" in name, f"Select T4 GPU, found {name}"; print(name)'
+"$python" src/bootstrap_colab.py --check-only
 commit="$(git rev-parse HEAD)"
 if [[ -f "$RUN_DIR/source_commit.txt" ]]; then
     [[ "$(cat "$RUN_DIR/source_commit.txt")" == "$commit" ]] || { echo "Existing run uses a different Git commit"; exit 1; }
 else
-    printf '%s\n' "$commit" > "$RUN_DIR/source_commit.txt"
+    printf '%s\n' "$commit" > "$RUN_DIR/source_commit.txt.tmp"
+    mv "$RUN_DIR/source_commit.txt.tmp" "$RUN_DIR/source_commit.txt"
 fi
-cp "$P09_CONFIG" "$RUN_DIR/config.json"
+if [[ -f "$RUN_DIR/completed.txt" ]] && [[ "$(cat "$RUN_DIR/completed.txt")" == "$commit" ]]; then
+    echo "This Drive run is complete. Reusing its saved results."
+    exit 0
+fi
+if [[ -f "$RUN_DIR/config.json" ]]; then
+    cmp -s "$P09_CONFIG" "$RUN_DIR/config.json" || { echo "The saved run config differs from this commit"; exit 1; }
+else
+    cp "$P09_CONFIG" "$RUN_DIR/config.json.tmp"
+    mv "$RUN_DIR/config.json.tmp" "$RUN_DIR/config.json"
+fi
 nvidia-smi > "$RUN_DIR/logs/gpu.log"
 "$python" -m pip freeze > "$RUN_DIR/logs/packages.log"
-bash src/fetch.sh
+P09_REQUIRE_FULL_DATASET=1 bash src/fetch.sh
 common=(--data-root "$DATA_ROOT" --output "$RUN_DIR")
-"$python" src/prepare.py --data-root "$DATA_ROOT" --output "$RUN_DIR/setup.json" | tee "$RUN_DIR/logs/splits.log"
+"$python" src/prepare.py --data-root "$DATA_ROOT" --output "$P09_WORK/setup.json" | tee -a "$RUN_DIR/logs/splits.log"
+if [[ -f "$RUN_DIR/setup.json" ]]; then
+    cmp -s "$P09_WORK/setup.json" "$RUN_DIR/setup.json" || { echo "The image manifest differs from the saved run"; exit 1; }
+else
+    cp "$P09_WORK/setup.json" "$RUN_DIR/setup.json.tmp"
+    mv "$RUN_DIR/setup.json.tmp" "$RUN_DIR/setup.json"
+fi
 "$python" src/audit.py "${common[@]}" | tee "$RUN_DIR/logs/annotation_audit.log"
 "$python" src/stage_dino.py "$P09_DINO_PATH"
 train=("$python" src/train_gpu.py "${common[@]}" --work "$P09_WORK/train")
@@ -37,6 +53,7 @@ else
     if [[ "${status[0]}" != 42 || "${status[1]}" != 0 || -e "$batch_override" ]]; then
         exit 1
     fi
+    mkdir -p "$RUN_DIR/training"
     printf '8\n' > "$batch_override.tmp"
     mv "$batch_override.tmp" "$batch_override"
     echo "CUDA ran out of memory at batch 16. Retrying at batch 8." | tee -a "$training_log"
@@ -67,4 +84,5 @@ done
 "$python" src/prompt_study.py "$RUN_DIR"
 "$python" src/figures.py "$RUN_DIR"
 "$python" src/failures.py "${common[@]}" --thresholds "$RUN_DIR/thresholds.json" | tee "$RUN_DIR/logs/failures.log"
-printf "%s\n" "$commit" > "$RUN_DIR/completed.txt"
+printf "%s\n" "$commit" > "$RUN_DIR/completed.txt.tmp"
+mv "$RUN_DIR/completed.txt.tmp" "$RUN_DIR/completed.txt"

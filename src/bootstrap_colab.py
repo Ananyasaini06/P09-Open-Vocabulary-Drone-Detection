@@ -1,85 +1,108 @@
-"""Prepare P09 dependencies without replacing Colab's working CUDA packages."""
+"""Verify Colab's existing T4 runtime and install only P09 dependencies."""
 import argparse
+from importlib.metadata import distributions
+import json
 from pathlib import Path
+import re
 import subprocess
 import sys
-import venv
+from tempfile import TemporaryDirectory
 
 
 CUDA_PROBE = """
-import torch
-import torchvision
+try:
+    import torch
+    import torchvision
+except (ImportError, OSError, RuntimeError) as error:
+    raise SystemExit(f"Colab's PyTorch and torchvision could not load: {error}")
 
 available = torch.cuda.is_available()
 print(f"torch.cuda.is_available() = {available}", flush=True)
 if not available:
-    raise SystemExit("CUDA is unavailable to this PyTorch build.")
+    raise SystemExit("CUDA is unavailable. In Colab, select Runtime → Change runtime type → T4 GPU.")
+name = torch.cuda.get_device_name(0)
+if "T4" not in name.split():
+    raise SystemExit(f"Select a T4 GPU in Colab. The current GPU is {name}.")
 
-boxes = torch.tensor([[0., 0., 2., 2.]], device="cuda")
-scores = torch.tensor([1.], device="cuda")
-keep = torchvision.ops.nms(boxes, scores, 0.5)
-if keep.tolist() != [0]:
-    raise RuntimeError("CUDA torchvision NMS returned an unexpected result")
-print(f"{torch.cuda.get_device_name(0)} | torch {torch.__version__} | "
+try:
+    boxes = torch.tensor([[0., 0., 2., 2.]], device="cuda:0")
+    scores = torch.tensor([1.], device="cuda:0")
+    if torchvision.ops.nms(boxes, scores, 0.5).tolist() != [0]:
+        raise RuntimeError("Unexpected CUDA torchvision NMS result")
+except (OSError, RuntimeError) as error:
+    raise SystemExit(f"CUDA verification failed on {name}: {error}. Try a fresh Colab T4 runtime.")
+print(f"{name} | torch {torch.__version__} | "
       f"torchvision {torchvision.__version__} | CUDA {torch.version.cuda}", flush=True)
 """
 
+IMPORT_PROBE = """
+import cv2
+import matplotlib
+import numpy
+import pandas
+import yaml
+from huggingface_hub import snapshot_download
+from PIL import Image
+from pycocotools.cocoeval import COCOeval
+from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
+from transformers.models.grounding_dino.modeling_grounding_dino import GroundingDinoForObjectDetection
+from ultralytics import YOLO
 
-def check_cuda(python):
-    return subprocess.run([str(python), "-c", CUDA_PROBE]).returncode == 0
+print("P09 dependency imports passed")
+"""
 
 
-def pip(python, *args):
-    subprocess.run([str(python), "-m", "pip", "install", *args], check=True)
+def check_cuda():
+    if subprocess.run([sys.executable, "-c", CUDA_PROBE]).returncode:
+        raise SystemExit("T4 preflight failed. The installed PyTorch stack was left intact.")
 
 
-def environment(path, inherit):
-    python = path / "bin" / "python"
-    if not python.exists():
-        venv.EnvBuilder(system_site_packages=inherit, with_pip=True).create(path)
-    return python
+def normalized_name(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def protected(name):
+    return name in {"torch", "torchvision", "torchaudio", "triton", "numpy"} or name.startswith(
+        ("nvidia-", "opencv-", "pytorch-triton", "cuda-", "cupy-")
+    )
+
+
+def install_dependencies():
+    requirements = Path(__file__).resolve().parents[1] / "requirements-colab.txt"
+    versions = {}
+    for distribution in distributions():
+        name = normalized_name(distribution.metadata["Name"])
+        if protected(name):
+            versions.setdefault(name, distribution.version)
+    with TemporaryDirectory(prefix="p09-colab-setup-") as directory:
+        constraints = Path(directory) / "constraints.txt"
+        constraints.write_text("".join(f"{name}=={version}\n" for name, version in sorted(versions.items())))
+        report = Path(directory) / "pip-plan.json"
+        command = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install",
+                   "--only-binary", ":all:", "--constraint", str(constraints), "-r", str(requirements)]
+        subprocess.run([*command, "--dry-run", "--report", str(report)], check=True)
+        plan = json.loads(report.read_text())["install"]
+        # A missing OpenCV wheel is allowed; existing NumPy/OpenCV versions stay constrained.
+        forbidden = [item["metadata"]["name"] for item in plan
+                     if protected(normalized_name(item["metadata"]["name"]))
+                     and not normalized_name(item["metadata"]["name"]).startswith("opencv-")]
+        if forbidden:
+            raise SystemExit(f"Dependency resolution would install protected packages: {', '.join(forbidden)}.")
+        if plan:
+            subprocess.run(command, check=True)
+        else:
+            print("P09 dependencies are already installed.", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--python-path-file", type=Path, required=True)
+    parser.add_argument("--check-only", action="store_true", help="Check T4 and CUDA without invoking pip.")
     args = parser.parse_args()
-    workspace = args.workspace / f"py{sys.version_info.major}{sys.version_info.minor}"
-    workspace.mkdir(parents=True, exist_ok=True)
-    python = environment(workspace / "colab", inherit=True)
-    if not check_cuda(python):
-        print("Colab's inherited PyTorch pair did not pass CUDA. Trying the official CUDA 12.6 wheels.", flush=True)
-        python = environment(workspace / "cu126", inherit=False)
-        if not check_cuda(python):
-            pip(python, "--only-binary", ":all:",
-                "--index-url", "https://pypi.org/simple",
-                "--extra-index-url", "https://download.pytorch.org/whl/cu126",
-                "torch==2.7.1+cu126", "torchvision==0.22.1+cu126")
-        if not check_cuda(python):
-            raise SystemExit("The installed CUDA pair failed verification. Confirm this runtime has an NVIDIA GPU and a compatible driver.")
-
-    # Protect the already verified pair from dependency resolution for the project.
-    versions = subprocess.check_output(
-        [str(python), "-c", "from importlib.metadata import version; "
-         "print('torch==' + version('torch')); print('torchvision==' + version('torchvision'))"],
-        text=True,
-    )
-    constraints = workspace / "torch-constraints.txt"
-    constraints.write_text(versions)
-    requirements = Path(__file__).resolve().parents[1] / "requirements-colab.txt"
-    pip(python, "--only-binary", ":all:", "--constraint", str(constraints), "--requirement", str(requirements))
-    if not check_cuda(python):
-        raise SystemExit("CUDA verification failed after installing project dependencies.")
-    subprocess.run(
-        [str(python), "-c", "import cv2, numpy, matplotlib, yaml; "
-         "from ultralytics import YOLO; from pycocotools.cocoeval import COCOeval; "
-         "from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor; "
-         "from transformers.models.grounding_dino.modeling_grounding_dino import GroundingDinoForObjectDetection; "
-         "print('P09 dependency imports passed')"],
-        check=True,
-    )
-    args.python_path_file.write_text(str(python.absolute()) + "\n")
+    check_cuda()
+    if not args.check_only:
+        install_dependencies()
+        check_cuda()
+        subprocess.run([sys.executable, "-c", IMPORT_PROBE], check=True)
 
 
 if __name__ == "__main__":

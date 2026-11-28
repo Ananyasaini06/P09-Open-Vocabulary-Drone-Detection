@@ -6,7 +6,6 @@
   "grounding_dino_checkpoint": "IDEA-Research/grounding-dino-tiny",
   "yolo_initial_checkpoint": "yolov8n.pt",
   "yolo_image_size": 640,
-  "yolo_max_epochs": 30,
   "prompt_formats": {
     "A": "{name}",
     "B": "a photo of {phrase}",

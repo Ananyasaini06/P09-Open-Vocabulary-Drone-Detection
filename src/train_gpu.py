@@ -25,6 +25,8 @@ def main():
     args = parser.parse_args()
     config = load_config()
     setup = json.loads((args.output / "setup.json").read_text())
+    if setup["seed"] != config["seed"] or len(set(setup["splits"]["train"])) != config["train_images"]:
+        raise ValueError("The saved training manifest does not match the seed or image count.")
     local = args.work.resolve()
     local.mkdir(parents=True, exist_ok=True)
     dataset = make_yolo_dataset(args.data_root, local / "dataset", setup["splits"],
@@ -32,6 +34,8 @@ def main():
     training = args.output / "training"
     batch_override = training / "batch_override.txt"
     batch = int(batch_override.read_text()) if batch_override.exists() else config["yolo_batch"]
+    if batch not in {config["yolo_batch"], 8}:
+        raise ValueError(f"Invalid training batch in Drive: {batch}")
     print(f"YOLO batch size: {batch}", flush=True)
     snapshots = training / "resume"
     snapshots.mkdir(parents=True, exist_ok=True)
@@ -82,6 +86,11 @@ def main():
         model.add_callback("on_pretrain_routine_end", restore_stopper)
         model.add_callback("on_model_save", checkpoint)
         if previous:
+            saved = model.ckpt["train_args"]
+            expected = {"epochs": config["yolo_epochs"], "patience": config["yolo_patience"],
+                        "imgsz": config["yolo_image_size"], "seed": config["seed"]}
+            if any(saved.get(key) != value for key, value in expected.items()):
+                raise ValueError("The Drive checkpoint was trained with different settings. Keep it in its original run.")
             model.train(resume=True, device=0, batch=batch)
         else:
             model.train(
