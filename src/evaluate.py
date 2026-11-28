@@ -1,5 +1,6 @@
 """Evaluate the detectors with shared COCO matching and VisDrone class IDs."""
 import argparse
+from settings import load_config
 from collections import Counter
 import csv
 import json
@@ -38,6 +39,22 @@ def truth_for(root, split, ids, names):
     return truth, counts
 
 
+def operating_point(evaluation, threshold):
+    tp = fp = fn = 0
+    for item in evaluation.evalImgs:
+        if item is None:
+            continue
+        active = (np.array(item["dtScores"]) >= threshold) & ~item["dtIgnore"][0]
+        matched = item["dtMatches"][0] > 0
+        true = int(np.count_nonzero(active & matched))
+        tp += true
+        fp += int(np.count_nonzero(active & ~matched))
+        fn += int(np.count_nonzero(item["gtIgnore"] == 0)) - true
+    return {"tp": tp, "fp": fp, "fn": fn,
+            "precision": tp / (tp + fp) if tp + fp else 0,
+            "recall": tp / (tp + fn) if tp + fn else 0}
+
+
 def measure(truth, prediction, ids, config):
     if [row["id"] for row in prediction["images"]] != ids:
         raise ValueError("Predictions must contain the exact ordered evaluation IDs.")
@@ -65,23 +82,18 @@ def measure(truth, prediction, ids, config):
         float(values[values >= 0].mean()) if np.any(values >= 0) else None
         for values in precision[0].T
     ]
+    per_class_strict = [
+        float(values[values >= 0].mean()) if np.any(values >= 0) else None
+        for values in (precision[:, :, index] for index in range(len(per_class)))
+    ]
     valid = precision[precision >= 0]
-    tp = fp = fn = 0
-    for item in evaluation.evalImgs:
-        if item is None:
-            continue
-        active = (np.array(item["dtScores"]) >= config["operating_score"]) & ~item["dtIgnore"][0]
-        matched = item["dtMatches"][0] > 0
-        true = int(np.count_nonzero(active & matched))
-        tp += true
-        fp += int(np.count_nonzero(active & ~matched))
-        fn += int(np.count_nonzero(item["gtIgnore"] == 0)) - true
+    counts = operating_point(evaluation, config["operating_score"])
     return {
         "AP50": float(np.mean([value for value in per_class if value is not None])),
         "AP50_95": float(valid.mean()),
-        "precision": tp / (tp + fp) if tp + fp else 0,
-        "recall": tp / (tp + fn) if tp + fn else 0,
-        "tp": tp, "fp": fp, "fn": fn, "per_class": per_class,
+        **counts,
+        "per_class": per_class,
+        "per_class_strict": per_class_strict,
         "ms_per_image": prediction["ms_per_image"],
     }, evaluation
 
@@ -91,26 +103,38 @@ def main():
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--split", choices=["development", "held_out", "ablation"], required=True)
+    parser.add_argument("--thresholds", type=Path)
+    parser.add_argument("--probe", type=Path, help="Add alternate-size DINO A predictions to the development table.")
     parser.add_argument("--methods", nargs="+", required=True)
     args = parser.parse_args()
-    config = json.loads(Path("configs/experiment.json").read_text())
+    config = load_config()
     setup = json.loads((args.output / "setup.json").read_text())
     print(f"Seed {setup['seed']}; split {args.split}")
     ids = setup["splits"][args.split]
     names = [name for name, _ in config["classes"]]
     truth, counts = truth_for(args.data_root, args.split, ids, names)
+    if args.probe and args.split != "development":
+        parser.error("Resolution probes are development-only.")
     rows = {}
-    for method in args.methods:
+    thresholds = json.loads(args.thresholds.read_text()) if args.thresholds else {}
+    methods = [*args.methods, "A_224"] if args.probe else args.methods
+    for method in methods:
         source_split = "held_out" if args.split == "ablation" and method == "A" else args.split
-        predictions = json.loads((args.output / f"{source_split}_{method}.json").read_text())
+        source = args.probe if method == "A_224" else args.output / f"{source_split}_{method}.json"
+        predictions = json.loads(source.read_text())
         if source_split != args.split:
             indexed = {row["id"]: row for row in predictions["images"]}
             predictions["images"] = [indexed[image_id] for image_id in ids]
             # The reused A latency is measured on the whole held-out set.
-        metrics, _ = measure(truth, predictions, ids, config)
+        threshold = thresholds.get("A" if method == "A_224" else method, config["operating_score"])
+        metrics, _ = measure(truth, predictions, ids, {**config, "operating_score": threshold})
+        if args.thresholds:
+            metrics["score_threshold"] = threshold
         rows[method] = metrics
     with (args.output / f"{args.split}_main.csv").open("w", newline="") as output:
         columns = ["method", "AP50", "AP50_95", "precision", "recall", "tp", "fp", "fn", "ms_per_image"]
+        if args.thresholds:
+            columns.append("score_threshold")
         writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows({"method": key, **metrics} for key, metrics in rows.items())
@@ -119,6 +143,12 @@ def main():
         writer.writerow(["class", "instances", *rows])
         for index, name in enumerate(names):
             writer.writerow([name, counts[index + 1], *(m["per_class"][index] for m in rows.values())])
+    if args.thresholds:
+        with (args.output / f"{args.split}_classes_ap50_95.csv").open("w", newline="") as output:
+            writer = csv.writer(output, lineterminator="\n")
+            writer.writerow(["class", "instances", *rows])
+            for index, name in enumerate(names):
+                writer.writerow([name, counts[index + 1], *(m["per_class_strict"][index] for m in rows.values())])
 
 
 if __name__ == "__main__":

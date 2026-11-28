@@ -1,0 +1,17 @@
+creating index...
+index created!
+Loading and preparing results...
+DONE (t=0.10s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=1.43s).
+Accumulating evaluation results...
+DONE (t=0.06s).
+Saved scores: median=0.00166; max=0.38345; above 0.25=13
+0.25 {'tp': 12, 'fp': 1, 'fn': 14102, 'precision': 0.9230769230769231, 'recall': 0.0008502196400736857}
+0.1 {'tp': 152, 'fp': 8, 'fn': 13962, 'precision': 0.95, 'recall': 0.010769448774266686}
+0.05 {'tp': 365, 'fp': 48, 'fn': 13749, 'precision': 0.8837772397094431, 'recall': 0.025860847385574606}
+0.01 {'tp': 1224, 'fp': 509, 'fn': 12890, 'precision': 0.7062896710905944, 'recall': 0.08672240328751595}
+0.001 {'tp': 2525, 'fp': 37698, 'fn': 11589, 'precision': 0.0627750292121423, 'recall': 0.17890038259883803}

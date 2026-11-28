@@ -1,5 +1,6 @@
 """Freeze VisDrone image IDs and expand the three prompt formats."""
 import argparse
+from settings import load_config
 import json
 import random
 from pathlib import Path
@@ -20,7 +21,7 @@ def main():
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--output", type=Path, default=Path("results/setup.json"))
     args = parser.parse_args()
-    config = json.loads(Path("configs/experiment.json").read_text())
+    config = load_config()
     train = image_ids(args.data_root / "VisDrone2019-DET-train")
     validation = image_ids(args.data_root / "VisDrone2019-DET-val")
     overlap = set(train) & set(validation)
@@ -44,6 +45,18 @@ def main():
     if not 0 < ablation_count <= held_out_count:
         raise SystemExit("Ablation size must be positive and no larger than held-out.")
     splits["ablation"] = sorted(validation[development_count:development_count + ablation_count])
+    if config.get("preserve_cpu_held_out"):
+        if (len(train), len(validation)) != (6471, 548):
+            raise ValueError("Expected the complete official VisDrone train and validation archives.")
+        previous = json.loads(Path("results/setup.json").read_text())["splits"]
+        held_out = previous["held_out"]
+        if len(held_out) != held_out_count or not set(held_out).issubset(validation):
+            raise ValueError("Published held-out IDs do not match the requested dataset.")
+        held_ids = set(held_out)
+        pool = [item for item in validation if item not in held_ids]
+        splits["development"] = sorted(pool[:development_count])
+        splits["held_out"] = held_out
+        splits["ablation"] = held_out[:ablation_count]
     prompts = {
         name: {
             key: template.format(name=name, phrase=phrase)

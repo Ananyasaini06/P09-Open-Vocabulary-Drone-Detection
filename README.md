@@ -63,3 +63,23 @@ The script writes a side-by-side image to `runs/demo.jpg`. Keep the dataset, mod
 - COCO API contributors provided the matching and AP implementation. [COCO API](https://github.com/cocodataset/cocoapi)
 - The CVPR author kit supplied the report formatting. [CVPR author kit](https://github.com/cvpr-org/author-kit)
 - OpenAI Codex assisted with planning, implementation, testing, experiment execution, analysis, and drafting documentation, report and slides. The contribution statement requires the students' review and signatures.
+
+## T4 experiment
+
+[Open the current notebook in Colab](https://colab.research.google.com/github/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection/blob/main/P09_Open_Vocabulary_Detection.ipynb). Choose **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**, and approve Drive mounting. The notebook clones this repository. It runs `run_colab.sh` and stores the run under `MyDrive/P09/runs/t4-v1`. The published CPU run remains available via `bash run_all.sh --replay`. See [the measured baseline audit](results/audit/README.md).
+
+The GPU recipe fixes seed 532, trains YOLOv8n on 1,000 images at 640 pixels for up to 30 epochs with patience 7, and uses 80 development images for checkpoint and score-threshold selection. The same previously recorded 200 held-out images are reserved for all four detector/prompt rows. The score floor is 0.001 and the export cap is 500 per image. Micro precision and recall use method-specific thresholds chosen by maximum development F1 at IoU 0.50. AP uses the complete saved ranked predictions. Inference latency excludes file decoding and model load and includes preprocessing, inference, postprocessing and transfer of predictions. GroundingDINO uses the pinned Tiny checkpoint at 800/1333 with a 224/392 development resolution probe. No T4 metrics are published until a completed run produces them.
+
+On disconnect, run all again using the same run name. The workflow checks out the previous run's commit and restores the last complete epoch, including its optimizer, best checkpoint, epoch table and early-stopping state. Data is staged on the runtime disk. Drive holds weights, the pinned processor, predictions, audit and inference logs, configuration, and tables. The current epoch may repeat after a disconnect. Exact augmentation RNG continuity across runtimes is not guaranteed.
+
+For an offline demo, download `config.json`, `thresholds.json`, `training/yolov8n/weights/best.pt`, and the full `models/grounding-dino-tiny/` folder from the Drive run. Install requirements while online, then use the following command from the repository root. Set `run` to your downloaded run directory.
+
+```bash
+run=/path/to/downloaded/run
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 P09_CONFIG="$run/config.json" \
+  P09_DINO_PATH="$run/models/grounding-dino-tiny" \
+  python src/demo.py drone.jpg --weights "$run/training/yolov8n/weights/best.pt" \
+  --thresholds "$run/thresholds.json" --output demo.jpg
+```
+
+The T4 notebook and audit changes were implemented with OpenAI Codex assistance. Keep model files and the dataset in Drive or local storage. Only share measured tables, figures without identifying imagery, prediction logs, and configuration from the run.

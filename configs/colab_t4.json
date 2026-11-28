@@ -1,0 +1,70 @@
+{
+  "seed": 532,
+  "train_images": 1000,
+  "development_images": 80,
+  "held_out_images": 200,
+  "grounding_dino_checkpoint": "IDEA-Research/grounding-dino-tiny",
+  "yolo_initial_checkpoint": "yolov8n.pt",
+  "yolo_image_size": 640,
+  "yolo_max_epochs": 30,
+  "prompt_formats": {
+    "A": "{name}",
+    "B": "a photo of {phrase}",
+    "C": "{phrase} seen from a drone view"
+  },
+  "classes": [
+    [
+      "pedestrian",
+      "a pedestrian"
+    ],
+    [
+      "people",
+      "people"
+    ],
+    [
+      "bicycle",
+      "a bicycle"
+    ],
+    [
+      "car",
+      "a car"
+    ],
+    [
+      "van",
+      "a van"
+    ],
+    [
+      "truck",
+      "a truck"
+    ],
+    [
+      "tricycle",
+      "a tricycle"
+    ],
+    [
+      "awning-tricycle",
+      "an awning-tricycle"
+    ],
+    [
+      "bus",
+      "a bus"
+    ],
+    [
+      "motor",
+      "a motor"
+    ]
+  ],
+  "yolo_epochs": 30,
+  "grounding_dino_revision": "a2bb814dd30d776dcf7e30523b00659f4f141c71",
+  "dino_short_edge": 800,
+  "dino_long_edge": 1333,
+  "score_floor": 0.001,
+  "operating_score": 0.25,
+  "max_detections": 500,
+  "threads": 3,
+  "dino_cpu_bfloat16": false,
+  "ablation_images": 200,
+  "preserve_cpu_held_out": true,
+  "yolo_patience": 7,
+  "yolo_batch": 8
+}

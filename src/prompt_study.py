@@ -11,7 +11,8 @@ def read(path):
 
 def main(output):
     dev = read(output / "development_classes.csv")
-    held = read(output / "ablation_classes.csv")
+    held_path = output / "ablation_classes.csv"
+    held = read(held_path if held_path.exists() else output / "held_out_classes.csv")
     with (output / "prompt_study.csv").open("w", newline="") as destination:
         writer = csv.writer(destination, lineterminator="\n")
         writer.writerow(["class", "development_instances", "held_out_instances",

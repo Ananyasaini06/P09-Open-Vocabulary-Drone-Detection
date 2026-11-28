@@ -1,5 +1,6 @@
 """Tabulate and illustrate a deterministic sample of held-out detections."""
 import argparse
+from settings import load_config
 from collections import Counter, defaultdict
 import csv
 import json
@@ -113,19 +114,21 @@ def main():
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--include-image-preview", action="store_true")
+    parser.add_argument("--thresholds", type=Path)
     args = parser.parse_args()
-    config = json.loads(Path("configs/experiment.json").read_text())
+    config = load_config()
     setup = json.loads((args.output / "setup.json").read_text())
     print(f"Seed {setup['seed']}; held-out error analysis")
     ids = setup["splits"]["held_out"]
     names = [name for name, _ in config["classes"]]
     truth, _ = truth_for(args.data_root, "held_out", ids, names)
+    thresholds = json.loads(args.thresholds.read_text()) if args.thresholds else {}
     examples = []
     cases = []
     for method in ("yolo", "A"):
         predictions = json.loads((args.output / f"held_out_{method}.json").read_text())
         _, evaluation = measure(truth, predictions, ids, config)
-        results = cases_for(truth, evaluation, config["operating_score"])
+        results = cases_for(truth, evaluation, thresholds.get(method, config["operating_score"]))
         counts = Counter(kind for _, kind, _, _ in results)
         print(method, dict(counts))
         for kind, count in sorted(counts.items()):

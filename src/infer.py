@@ -1,6 +1,8 @@
 """Save raw detector outputs for the common evaluator."""
 import argparse
+from settings import load_config
 import json
+import os
 from pathlib import Path
 import time
 
@@ -29,11 +31,11 @@ def yolo_predictor(checkpoint, config, device):
 def dino_predictor(root, prompts, config, device):
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
-    local = root / "grounding-dino-tiny"
+    local = Path(os.environ.get("P09_DINO_PATH", root / "grounding-dino-tiny"))
     checkpoint = str(local) if local.is_dir() else config["grounding_dino_checkpoint"]
     options = {"revision": config["grounding_dino_revision"]} if not local.is_dir() else {}
     processor = AutoProcessor.from_pretrained(checkpoint, **options)
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(checkpoint, **options).to(device).eval()
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(checkpoint, disable_custom_kernels=True, **options).to(device).eval()
 
     # Score the class name inside each phrase. Context still enters the text encoder.
     caption = ""
@@ -85,8 +87,12 @@ def main():
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--method", choices=["yolo", "A", "B", "C"], required=True)
     parser.add_argument("--split", choices=["development", "held_out", "ablation"], required=True)
+    parser.add_argument("--dino-size", nargs=2, type=int, metavar=("SHORT", "LONG"))
+    parser.add_argument("--prediction-file", type=Path)
     args = parser.parse_args()
-    config = json.loads(Path("configs/experiment.json").read_text())
+    config = load_config()
+    if args.dino_size:
+        config["dino_short_edge"], config["dino_long_edge"] = args.dino_size
     setup = json.loads((args.output / "setup.json").read_text())
     torch.set_num_threads(config["threads"])
     torch.manual_seed(config["seed"])
@@ -109,6 +115,8 @@ def main():
             image = source.convert("RGB")
         if index == 0:
             predict(image)
+            if args.device.startswith("cuda"):
+                torch.cuda.synchronize(args.device)
         start = time.perf_counter()
         boxes, scores, classes = (values.cpu().tolist() for values in predict(image))
         elapsed.append(time.perf_counter() - start)
@@ -119,7 +127,7 @@ def main():
         ]})
         if index == 0 or (index + 1) % 10 == 0:
             print(f"Processed {index + 1} images; mean {sum(elapsed) / len(elapsed):.2f} s/image", flush=True)
-    target = args.output / f"{args.split}_{args.method}.json"
+    target = args.prediction_file or args.output / f"{args.split}_{args.method}.json"
     temporary = target.with_suffix(".tmp")
     temporary.write_text(json.dumps({
         "method": args.method, "images": records,

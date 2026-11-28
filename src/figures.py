@@ -34,11 +34,13 @@ def main(output):
 
     fig, ax = plt.subplots(figsize=(6.7, 4))
     x = np.arange(3)
+    final_split = "ablation" if (output / "ablation_main.csv").exists() else "held_out"
     for split, offset, label, color in (
-        ("development", -0.18, "Development", "#006961"), ("ablation", 0.18, "Held-out ablation", "#965128"),
+        ("development", -0.18, "Development", "#006961"), (final_split, 0.18, "Held-out ablation" if final_split == "ablation" else "Held-out", "#965128"),
     ):
         rows = read(output / f"{split}_main.csv")
-        values = [100 * float(row["AP50"]) for row in rows]
+        prompts = {row["method"]: row for row in rows}
+        values = [100 * float(prompts[method]["AP50"]) for method in "ABC"]
         ax.bar(x + offset, values, width=0.34, label=label, color=color)
     ax.set_xticks(x, ["A · class name", "B · photo phrase", "C · drone phrase"])
     ax.set_ylabel("mAP@0.50 (%)")

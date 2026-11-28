@@ -3,6 +3,7 @@
 /runs/
 /results/*
 !/results/.gitkeep
+!/results/audit/
 *.pt
 *.pth
 *.safetensors
