@@ -1,2 +1,65 @@
-# P09-Open-Vocabulary-Drone-Detection
-CS532 Computer Vision Project – GroundingDINO vs YOLOv8n
+# P09 · Evaluating Open-Vocabulary Object Detection in Aerial Imagery
+
+UCS532 project comparing zero-shot GroundingDINO Tiny with YOLOv8n fine-tuned on VisDrone-DET. We measure transfer to aerial imagery and test how prompt wording changes class-wise average precision.
+
+## Reproduce the comparison
+
+Use Python 3.12, Bash, curl, and unzip. From the repository root, install the pinned dependencies and run the experiment.
+
+```bash
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchvision==0.21.0
+python -m pip install -r requirements.txt
+bash run_all.sh
+```
+
+The script downloads the official train and validation archives from the Ultralytics mirror, checks the source layout, downloads YOLOv8n initialization, fine-tunes the model, and runs the shared evaluator. Transformers loads the pinned GroundingDINO snapshot. Allow at least 7 GB of free space for Python, data, weights, and outputs. To use pre-staged data, set `DATA_ROOT` to a directory containing the extracted VisDrone archives and optional local checkpoints. Set `DEVICE=cuda:0` on a configured CUDA host. Use `RUN_DIR` for a separate output directory. The checked run used CPU.
+
+- [VisDrone official dataset and split links](https://github.com/VisDrone/VisDrone-Dataset)
+- [Ultralytics VisDrone mirror reference](https://github.com/ultralytics/ultralytics/blob/v8.3.163/ultralytics/cfg/datasets/VisDrone.yaml)
+- [GroundingDINO Tiny pinned snapshot](https://huggingface.co/IDEA-Research/grounding-dino-tiny/tree/a2bb814dd30d776dcf7e30523b00659f4f141c71)
+- [COCO-pretrained YOLOv8n initialization](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt)
+
+## Protocol
+
+Seed 532 selects 240 training images from official train and 30 development plus 200 held-out images from official validation. Both models receive the same held-out image IDs. Training uses 640-pixel inputs, two completed epochs on the predeclared three-epoch schedule and development checkpoint selection. GroundingDINO uses a 224-pixel target short edge and a 392-pixel long-edge cap, with CPU bfloat16 autocast. The example car prompts are `car`, `a photo of a car`, and `a car seen from a drone view`. Development AP selects the class-wise extreme prompts for held-out comparison. All three formats are scored on all 30 development images and on the same 60-image subset of held-out. The 200-image main table compares class-name GroundingDINO and YOLOv8n.
+
+We report COCO-style AP with the ten VisDrone category IDs. Category 0 and unscored boxes of the ten categories become class-independent crowd regions. Category 11 is excluded. The metric records mAP@0.50, mAP@0.50:0.95 and class-wise AP@0.50 with instance counts. Treat these as shared subset results because the ignored-region implementation differs from the official VisDrone devkit. Precision and recall are micro-averaged at score 0.25 and IoU 0.50. The score floor is 0.001 and the maximum is 300 predictions per image. Timing includes preprocessing and postprocessing, excluding decoding and model loading.
+
+## Hardware and results
+
+CPU-only AMD EPYC 9V74 host with a two-core quota. Training used the checkpoint after the second complete epoch (502.355 seconds according to the trainer CSV). The original run was stopped during epoch 3. The script preserves the original schedule and stops after saving epoch 2. No third-epoch metrics are used.
+
+| Detector | mAP@0.50 | mAP@0.50:0.95 | Precision | Recall | ms/image |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| YOLOv8n | 3.22% | 1.86% | 92.31% | 0.09% | 47 |
+| GroundingDINO A | 4.88% | 2.12% | 36.41% | 15.79% | 988 |
+
+Results, version information and provenance logs are in `results/`. The main results are computed from the raw detector outputs by the shared evaluator. With the same dataset, `bash run_all.sh --replay` recreates the tables and figures from the committed prediction logs without retraining or running inference.
+
+## Outputs
+
+- `runs/p09/setup.json` stores IDs and all prompt strings.
+- `runs/p09/held_out_main.csv` and `held_out_classes.csv` contain the main experiments.
+- `runs/p09/development_main.csv`, `development_classes.csv`, `ablation_main.csv` and `prompt_study.csv` contain the ablation.
+- `runs/p09/failure_counts.csv`, `failure_examples.csv` and `failure_examples.png` contain box-level diagnostics.
+- Run `python src/check_evaluation.py` for an ignored-region and duplicate-matching smoke test.
+
+## Offline viva demo
+
+Place the pinned GroundingDINO tokenizer, processor, config and `model.safetensors` under `data/grounding-dino-tiny/`. Use the YOLO best weight produced by the experiment. With dependencies installed, run:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python src/demo.py /path/to/local-image.jpg
+```
+
+The script writes a side-by-side image to `runs/demo.jpg`. Keep the dataset, model weights, and any identifiable imagery outside GitHub.
+
+## Credits and AI assistance
+
+- The VisDrone team provided the dataset and annotations. [VisDrone dataset](https://github.com/VisDrone/VisDrone-Dataset)
+- IDEA Research provided the GroundingDINO detector and checkpoint. [GroundingDINO implementation](https://github.com/IDEA-Research/GroundingDINO)
+- Hugging Face provided the GroundingDINO model and processing APIs used here. [Transformers](https://github.com/huggingface/transformers)
+- Ultralytics provided the YOLOv8n training, preprocessing, prediction, and initialization. [YOLOv8](https://docs.ultralytics.com/models/yolov8/)
+- COCO API contributors provided the matching and AP implementation. [COCO API](https://github.com/cocodataset/cocoapi)
+- The CVPR author kit supplied the report formatting. [CVPR author kit](https://github.com/cvpr-org/author-kit)
+- OpenAI Codex assisted with planning, implementation, testing, experiment execution, analysis, and drafting documentation, report and slides. The contribution statement requires the students' review and signatures.

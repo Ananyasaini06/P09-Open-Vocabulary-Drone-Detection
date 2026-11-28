@@ -1,0 +1,8 @@
+Seed 532; device cpu; method A; split development
+DINO resize 224/392; caption tokens 27
+Starting image inference
+Processed 1 images; mean 1.14 s/image
+Processed 10 images; mean 0.99 s/image
+Processed 20 images; mean 1.02 s/image
+Processed 30 images; mean 1.03 s/image
+Saved runs/p09/development_A.json

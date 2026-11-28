@@ -1,0 +1,11 @@
+class,development_instances,held_out_instances,development_best,development_worst,held_out_best_AP50,held_out_worst_AP50,status
+pedestrian,433,932,A,B,0.046013907550736845,0.009861757500613945,ranked
+people,294,701,A,C,0.0164298644111454,0.0,ranked
+bicycle,74,104,A,B,0.0042808589686454115,3.3673244492299515e-05,ranked
+car,789,1433,A,B,0.3325143793055093,0.12039168807349682,ranked
+van,104,225,B,A,0.030226613139402725,0.046061399534730735,ranked
+truck,27,95,B,A,0.04128002314297926,0.028510439164873707,ranked
+tricycle,64,146,C,B,0.004715590922487474,0.0018297627176510755,ranked
+awning-tricycle,23,67,A,B,0.0,0.0007616146230007616,ranked
+bus,26,16,,,,,fewer than 20 instances in a split
+motor,276,591,,,,,development extremes tied

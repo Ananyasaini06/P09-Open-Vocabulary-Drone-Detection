@@ -1,0 +1,9 @@
+method,type,count
+yolo,class confusion,1
+yolo,correct,12
+yolo,missed,14102
+A,class confusion,928
+A,correct,2229
+A,duplicate,82
+A,missed,11885
+A,unmatched,2883

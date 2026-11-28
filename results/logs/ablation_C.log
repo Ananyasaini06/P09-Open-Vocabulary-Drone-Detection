@@ -1,0 +1,11 @@
+Seed 532; device cpu; method C; split ablation
+DINO resize 224/392; caption tokens 86
+Starting image inference
+Processed 1 images; mean 1.43 s/image
+Processed 10 images; mean 1.14 s/image
+Processed 20 images; mean 1.12 s/image
+Processed 30 images; mean 1.11 s/image
+Processed 40 images; mean 1.10 s/image
+Processed 50 images; mean 1.09 s/image
+Processed 60 images; mean 1.08 s/image
+Saved runs/p09/ablation_C.json

@@ -1,0 +1,15 @@
+/data/
+/datasets/
+/runs/
+/results/*
+!/results/.gitkeep
+*.pt
+*.pth
+*.safetensors
+*.zip
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+/artifacts/
+/*.pdf
+/*.pptx

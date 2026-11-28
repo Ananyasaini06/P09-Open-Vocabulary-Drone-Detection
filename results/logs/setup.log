@@ -1,0 +1,6 @@
+Seed 532
+train: 240 images
+development: 30 images
+held_out: 200 images
+ablation: 60 images
+Saved split manifest and prompts to runs/p09/setup.json

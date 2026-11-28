@@ -1,0 +1,25 @@
+Seed 532; device cpu; method A; split held_out
+DINO resize 224/392; caption tokens 27
+Starting image inference
+Processed 1 images; mean 1.10 s/image
+Processed 10 images; mean 0.99 s/image
+Processed 20 images; mean 1.12 s/image
+Processed 30 images; mean 1.08 s/image
+Processed 40 images; mean 1.04 s/image
+Processed 50 images; mean 1.02 s/image
+Processed 60 images; mean 1.00 s/image
+Processed 70 images; mean 1.00 s/image
+Processed 80 images; mean 1.00 s/image
+Processed 90 images; mean 1.00 s/image
+Processed 100 images; mean 1.00 s/image
+Processed 110 images; mean 0.99 s/image
+Processed 120 images; mean 0.99 s/image
+Processed 130 images; mean 0.99 s/image
+Processed 140 images; mean 0.99 s/image
+Processed 150 images; mean 0.99 s/image
+Processed 160 images; mean 0.99 s/image
+Processed 170 images; mean 0.99 s/image
+Processed 180 images; mean 0.99 s/image
+Processed 190 images; mean 0.99 s/image
+Processed 200 images; mean 0.99 s/image
+Saved runs/p09/held_out_A.json
