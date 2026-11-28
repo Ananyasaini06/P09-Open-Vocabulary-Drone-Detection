@@ -1,0 +1,9 @@
+# PyTorch and torchvision come from the CUDA runtime selected by bootstrap_colab.py.
+ultralytics==8.3.163
+transformers==4.52.4
+pycocotools==2.0.10
+Pillow>=10
+PyYAML>=6
+numpy>=1.26
+opencv-python>=4.6,<5
+matplotlib>=3.3
