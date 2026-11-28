@@ -1,0 +1,194 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\makeatletter
+\def\input@path{{template/}}
+\makeatother
+\usepackage[pagenumbers]{cvpr}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage[colorlinks,allcolors=blue]{hyperref}
+\graphicspath{{figures/}}
+\title{Evaluating Open-Vocabulary Object Detection in Aerial Imagery}
+\author{Ananya Saini (1024030146) \qquad Shambhavi Chaudhary (1024030885)\\
+Thapar Institute of Engineering \& Technology, Patiala\\
+UCS532 --- Computer Vision \quad Project P09 \quad Batch 3C15\\
+Submitted to Dr.\ Shailendra Tiwari}
+\begin{document}
+\maketitle
+\begin{abstract}
+We evaluate zero-shot GroundingDINO Tiny on the ten VisDrone-DET categories and compare it with YOLOv8n fine-tuned on 2,000 labelled drone images. On 200 common held-out images, YOLOv8n achieved 22.41\% mAP50 and 12.54\% mAP50--95. GroundingDINO achieved 18.73\% and 11.75\% with plain class names. Photo and drone-view phrases yielded 7.83\% and 8.84\% mAP50. Prompt effects varied by category. An overlap audit identified motor targets that either lacked a qualifying detection or overlapped a box labelled bicycle. On a separate development split, increasing GroundingDINO's input resolution raised class-name mAP50 from 5.69\% to 20.95\%. The results describe how supervision, prompt choice, and image preprocessing matter in this aerial detection setting.
+\end{abstract}
+
+\section{Introduction and problem statement}
+A single drone frame can contain objects spread across roads, pavements, and intersections. Objects vary widely in pixel size even within the same image. A vehicle seen from above may lose the side profile that distinguishes it from another vehicle. Occlusion and crowding can leave several people or two-wheelers only a few pixels apart. These conditions affect box localization as well as recognition. VisDrone tests these challenges across human and traffic categories \cite{visdrone}.
+
+Open-vocabulary detection offers a text interface for defining what a detector should look for. Its practical value in aerial imagery depends on whether the detector can localize small targets and map image evidence to the requested words. A conventional closed-set detector instead learns fixed labels from annotated examples and can specialize to the image domain.
+
+The original proposal asked how zero-shot GroundingDINO compares with a YOLOv8 model fine-tuned on VisDrone-DET, and how simple changes in wording affect GroundingDINO's class-wise results \cite{proposal}. We retain the proposal's expectations. We expected the fine-tuned detector might lead on known classes, small or visually similar objects might be difficult, and the strongest prompt could vary by class. These were working expectations rather than success conditions.
+
+\section{Related work}
+\paragraph{Aerial detection.}
+VisDrone-DET2021 documents drone-view detection and provides the taxonomy for our benchmark \cite{visdrone}. DOTA \cite{dota} gives complementary evidence of scale and orientation challenges in aerial scenes. Its oriented-box setting differs from the axis-aligned VisDrone task used here. We hold the dataset and evaluator fixed for the two detectors.
+
+\paragraph{Transformer and grounded detection.}
+DETR formulates object detection as transformer-based set prediction \cite{detr}. DINO improves this approach through denoising and refinements to box prediction \cite{dino}. GLIP connects object detection with phrase grounding through language-image pretraining \cite{glip}. GroundingDINO combines a DINO-style detector with grounded pretraining and text-conditioned detection \cite{grounding}. It lets us change wording while keeping the weights and images fixed. Our ablation tests wording within the ten VisDrone categories.
+
+\paragraph{Reference detector and metrics.}
+Ultralytics YOLOv8n provides a compact closed-set detector and a custom-dataset training workflow \cite{ultra}. Its size made fine-tuning practical for the available compute. We use COCO-style bounding-box AP through the Python COCO evaluator \cite{coco,cocoapi}. We adapt ignore handling to the VisDrone annotations.
+
+\section{Objectives and methodology}
+The study measures zero-shot transfer, establishes a fine-tuned reference, tests all three proposed prompt formats, and investigates category errors hidden by mean AP. We froze the image lists and class mapping, fine-tuned YOLOv8n, and ran GroundingDINO without updating its weights. The development split was used for checkpoint selection, confidence calibration, and a resolution probe. Every model and prompt row uses the same held-out images.
+
+The comparison answers a practical question about two routes to aerial detection. YOLOv8n receives target-domain labels and predicts a fixed vocabulary. GroundingDINO uses target class names and development-domain settings without weight updates. Using identical frames, category IDs, and matching rules makes the results comparable for this task. Architecture, pretraining, resolution, and target-domain supervision differ, so the comparison cannot estimate the contribution of any one difference.
+
+\section{Dataset and experimental setup}
+We used the official VisDrone2019-DET training and validation archives. The seeded training subset contains 2,000 images. We retained the earlier pilot's ordered list of 200 held-out images from official validation. The 80 development images were selected from the remaining validation images. The frozen manifest records every image ID and prompt string. All three prompts use the full held-out list. Official test partitions are outside the study. The held-out list was reused across experiments to keep pilot and final comparisons aligned. Model checkpoints, thresholds, and prompt rankings were selected on development for the final run.
+
+VisDrone category IDs 1--10 map to YOLO indices 0--9 and back to the original IDs for scoring. The conversion clips boxes to the image and normalizes their coordinates. Category 0 and unscored objects from the ten classes are excluded from the YOLO labels and treated as class-independent crowd regions in evaluation. Category 11 is outside the scored mapping. Ultralytics training may still treat pixels without a label as background.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Completed \texttt{t4-v2} run \\
+\midrule
+Train / development / held out & 2,000 / 80 / 200 images \\
+Hardware and seed & Tesla T4, 532 \\
+YOLOv8n input and batch & 640 pixels, batch 16 \\
+YOLOv8n schedule & 40 epochs, patience 10 \\
+Selected checkpoint & Epoch 40 \\
+DINO input & Short edge 800, long cap 1,333 \\
+Score floor / export limit & 0.001 / 500 per image \\
+\bottomrule
+\end{tabular}
+\caption{Final configuration from the saved configuration, split manifest, resume state, and GPU log.}
+\label{tab:config}
+\end{table}
+
+\section{Models}
+\paragraph{YOLOv8n.}
+We fine-tuned the COCO-pretrained \texttt{yolov8n.pt} initialization using the Ultralytics trainer \cite{ultra}. Fine-tuning lets the detector learn the aerial appearance and taxonomy from labelled examples. The final state and trainer CSV record 40 completed epochs and identify epoch 40 as the selected checkpoint. The trainer logged 1,898.28 seconds through the last epoch (Fig.~\ref{fig:training}). Its internal development metrics use the trainer's evaluator and differ from the shared held-out metrics.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{training_history.pdf}
+\caption{YOLOv8n trainer development metrics across 40 epochs, generated from \texttt{training\_epochs.csv}. These are separate from the shared held-out measurements.}
+\label{fig:training}
+\end{figure}
+
+\paragraph{GroundingDINO Tiny.}
+We used the IDEA Research Tiny checkpoint and the Hugging Face Transformers model and processor \cite{grounding,assets}. The ten prompts are concatenated. For each predicted box, we average the sigmoid scores of the tokens spanning each class name and assign the class with the highest average. The full phrase still enters the text encoder. We suppress overlapping predictions within each class with a non-maximum suppression IoU threshold of 0.60. We kept weights frozen to measure transfer without target-domain fine-tuning. Zero-shot refers to the absence of VisDrone weight updates in this study. The checkpoint's pretraining exposure to aerial imagery is unknown.
+
+\section{Evaluation metrics}
+Intersection over union (IoU) is intersection area divided by union area. The evaluator ranks detections by confidence for each class, matches their boxes to annotations at the chosen IoU threshold, and accumulates the interpolated precision--recall curve with ignore handling. AP50 is AP at IoU 0.50. mAP50 averages AP50 across classes. mAP50--95 averages over classes and IoU thresholds from 0.50 to 0.95 in steps of 0.05. AP uses the ranked predictions after export at the floor and cap given in Table~\ref{tab:config}.
+
+Precision and recall use micro-aggregated counts at IoU 0.50 and method-specific confidence cutoffs selected by maximum development F1. Precision is \(TP/(TP+FP)\) and recall is \(TP/(TP+FN)\). These are single operating points, while AP summarizes the score ranking. Micro averaging pools detections across classes before computing the ratios, so frequent classes have more influence on these operating-point metrics. Latency includes preprocessing, inference, postprocessing, and prediction transfer. It excludes image decoding and model loading.
+
+\begin{table*}[!t]
+\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Detector & mAP50 (\%) & mAP50--95 (\%) & Precision (\%) & Recall (\%) & Cutoff & ms/image \\
+\midrule
+\input{main_rows}
+\end{tabular}
+\caption{Held-out comparison on 200 VisDrone images using the Tesla T4. The confidence cutoff applies to precision and recall. Source: \texttt{held\_out\_main.csv}.}
+\label{tab:main}
+\end{table*}
+
+\section{Experimental results}
+YOLOv8n led the strongest GroundingDINO format by 3.68 percentage points on mAP50 and 0.79 points on mAP50--95 (Table~\ref{tab:main}). It also had higher micro precision and recall at the selected operating points. GroundingDINO A retained a relatively close stricter AP score while requiring 659.2 ms/image compared with 23.9 ms/image for YOLOv8n. Those times include the different preprocessing sizes of the two configurations.
+
+Cars were the strongest class for both YOLOv8n and GroundingDINO A (Table~\ref{tab:class}). The aggregate advantage of YOLOv8n did not apply to every class. GroundingDINO A exceeded the supervised reference on bicycle, truck, and car AP50 and was close on pedestrian. YOLOv8n had a much larger advantage on motor. AP weights each class equally, so the strong car result cannot by itself offset poor results on classes such as awning-tricycle.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{prompt_ap.png}
+\caption{Development and held-out mAP50 by GroundingDINO prompt format. Within each split the checkpoint, resize, and images are fixed.}
+\label{fig:prompt}
+\end{figure}
+
+\section{Prompt ablation}
+We tested class names (A), photo phrases (B), and drone-view phrases (C). For cars, the exact forms were \texttt{car}, \texttt{a photo of a car}, and \texttt{a car seen from a drone view}. We ranked the formats by development AP50 separately per class and examined the selected best and worst on held-out images. All formats were additionally reported on all held-out images.
+
+A led at 18.73\% mAP50, ahead of B at 7.83\% and C at 8.84\% (Fig.~\ref{fig:prompt}). Explicit mention of the drone viewpoint did not close the gap. A ranked first on development for eight classes. C ranked first for awning-tricycle and motor, and it also had the highest held-out AP50 among the three prompts for those classes. Motor AP50 nevertheless stayed below 0.13\% across the three formats. Changing the words can affect localization, scores, or phrase assignment. This experiment measures the combined effect.
+
+\begin{table*}[!t]
+\centering\small
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{AP50 (\%)} & \multicolumn{4}{c}{AP50--95 (\%)}\\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+Class & Instances & YOLO & DINO A & DINO B & DINO C & YOLO & DINO A & DINO B & DINO C \\
+\midrule
+\input{class_rows}
+\end{tabular}
+\caption{Held-out class results from the two per-class CSVs. Scores are rounded to two decimal places. A printed 0.00 can be a small positive AP.}
+\label{tab:class}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.86\textwidth]{per_class_ap.png}
+\caption{Per-class AP50 for YOLOv8n and GroundingDINO A from the final run. Table~\ref{tab:class} lists the underlying values and instance counts.}
+\label{fig:class}
+\end{figure*}
+
+\section{Failure analysis and class confusion}
+The final audit recorded 8,593 misses for YOLOv8n and 9,308 for GroundingDINO A at their calibrated operating points. It recorded 1,608 versus 2,751 class confusions, respectively. GroundingDINO A achieved 11.17\% bicycle AP50 but approximately 0.02\% motor AP50 (Fig.~\ref{fig:class}).
+
+In a separate highest-overlap audit at confidence 0.20, 516 of 1,918 motor targets had a bicycle prediction as their best overlap at IoU of at least 0.50. Another 1,111 had no qualifying overlap. This identifies both classification and localization or detection failures. For YOLOv8n at confidence 0.15, 342 of 422 bicycle targets had no qualifying overlap and 30 best overlapped a motor prediction. The diagnostic chooses a best box per target and can reuse predictions. AP instead uses class-aware matching.
+
+Bicycles and motorized two-wheelers can have similar outlines from above, especially when few pixels describe the wheels and frame. The literal name \texttt{motor} can also be ambiguous. The overlap results are consistent with these explanations, but we did not test alternative category names or quantify errors by size or crowding on held-out images. For categories such as bus, with 73 held-out instances, class rankings also deserve caution.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.68\textwidth]{cpu_failure_examples.png}
+\caption{Bounding-box overlays from the CPU pilot. Blue denotes ground truth and orange denotes a saved prediction. Panels show box geometry on a plain background. Source: \texttt{results/failure\_examples.png}.}
+\label{fig:fail}
+\end{figure*}
+
+The CPU archive includes 22 selected example records across correct detections, misses, class confusions, duplicates, and unmatched predictions. The montage provides visual examples of the audit categories (Fig.~\ref{fig:fail}). The final T4 run has quantitative diagnostics. Its available records do not establish a manual review of at least 15 final-run examples.
+
+\section{Extension and investigation}
+We investigated two explanations for weak pilot results. First, pilot YOLOv8n matched only 12 of 14,114 targets at confidence 0.25. Re-evaluating its saved predictions at 0.01 gave 8.67\% recall and 70.63\% precision. Recall reached only 17.89\% at the 0.001 export floor. Thresholding explains part of the low recall, and many targets still lack a qualifying match. This retrospective audit is separate from final threshold selection, which used development data.
+
+Second, we changed only the GroundingDINO input resize with prompt A on the 80 development images. Increasing the short-edge target and long-edge cap from 224/392 to 800/1333 increased development mAP50 from 5.69\% to 20.95\%, with measured latency increasing from 122.8 to 684.4 ms/image. This supports a resolution benefit and a latency cost on development. The low-resolution arm was not repeated on the final held-out set.
+
+The CPU pilot recorded 3.22\% YOLOv8n and 4.88\% GroundingDINO A mAP50 on the retained 200-image list. The T4 run changed the training subset and duration, the GroundingDINO resize, the hardware, and the export settings. The difference between studies cannot isolate the effect of a larger training budget.
+
+\section{Changes from the original proposal}
+\paragraph{Scope and gates.}
+The proposal planned up to 1,000 training images and 30 epochs at 640 pixels, with up to 300 common held-out images \cite{proposal}. The documented CPU pilot used 240 training images and completed two epochs. It provided a preliminary common-image comparison and error examples. The saved artifacts establish that this checkpoint deliverable exists, though they do not confirm its delivery date. The final T4 experiment used 2,000 training images and 40 epochs, retained the 200 shared held-out images, and used 80 separate development images for model and evaluation decisions.
+
+\paragraph{Evaluation changes.}
+The proposal planned to test all prompts on development and compare the best and worst on held-out data as compute permitted. The final run replaced the pilot's smaller prompt slice with evaluation of all three formats on all 200 held-out images and included the optional mAP50--95. The official test-dev and test-challenge splits stayed outside scope. The common-image, primary metric, class-wise reporting, three-prompt, and documentation criteria were met. The archived pilot examples support the qualitative review goal, but final-run completion of the 15-example manual review criterion remains unconfirmed.
+
+\paragraph{Original expectations.}
+The final results support the expectation that a fine-tuned reference might lead on the known categories and show that the most effective wording can vary by class. The motor/bicycle audit supports the concern about confusion between visually similar classes. The specific effects of object size and crowding remain unquantified on held-out images.
+
+\section{Reproducibility}
+The public repository contains the exact split and prompt manifest, run configuration, thresholds, training history, result tables, figures, source revision, and evaluation code. The Colab notebook invokes \texttt{run\_colab.sh} for the T4 recipe. The logged training environment used Ultralytics 8.3.163 on Python 3.13.16 with CUDA-enabled PyTorch 2.14.1. A fresh T4 run requires the archived source revision, compatible dependencies, GPU, and original data. The result archive identifies the exact run revision and checkpoint files. The repository also links the COCO-pretrained Ultralytics initialization and the pinned Hugging Face GroundingDINO revision. Dataset archives and checkpoints remain outside version control. The saved held-out tables were previously verified by replay with the four T4 prediction files and VisDrone annotations. The full logs, weights, and T4 predictions are held in Drive. For a replay, place \texttt{setup.json}, \texttt{thresholds.json}, and the four \texttt{held\_out\_*.json} prediction files in a scratch run directory. Point \texttt{P09\_CONFIG} to the archived configuration and run \texttt{src/evaluate.py} with the extracted data, scratch directory, held-out split, saved thresholds, and methods \texttt{yolo A B C}. The evaluation checks the ordered prediction IDs against the manifest before scoring. The repository's \texttt{run\_all.sh} and its \texttt{--replay} option implement the older CPU pilot.\\
+\url{https://github.com/Ananyasaini06/P09-Open-Vocabulary-Drone-Detection}
+
+\newpage
+\section{Limitations}
+This experiment covers one subset, one fine-tuned checkpoint, and one GroundingDINO checkpoint. Image-level sampling can preserve correlations between frames from the same sequence. We did not estimate seed-to-seed variation or evaluate arbitrary unseen aerial classes. Earlier pilot diagnostics used the same held-out IDs, so this is a fixed benchmark comparison rather than an independent external validation. Ignore rules differ from the official VisDrone scorer, and reported timings are specific to the recorded setup.
+
+\section{Conclusion}
+YOLOv8n led the overall comparison and had the lowest latency. GroundingDINO with class names was competitive on some categories, while both longer formats produced lower aggregate AP. The development resolution probe found a clear accuracy and latency trade-off. The overlap audit showed why both missed boxes and incorrect labels matter when assessing zero-shot transfer to drone imagery.
+
+\section*{Individual contribution statement}
+\textbf{Ananya Saini:} Project coordination, research and experiment decisions, management of Colab GPU training, review of saved results and evaluation, and testing of the Gradio demonstration.
+
+\noindent\textbf{Shambhavi Chaudhary:} Individual contributions pending student confirmation.\\
+\textbf{Student signatures:} \rule{.25\columnwidth}{.4pt}\quad\rule{.25\columnwidth}{.4pt}
+
+\section*{AI assistance declaration}
+OpenAI Codex assisted with experiment planning, code and demo implementation, troubleshooting and testing, verification of saved results, and drafting and formatting the report.
+
+\clearpage
+\bibliographystyle{template/ieeenat_fullname}
+\bibliography{references}
+\end{document}
