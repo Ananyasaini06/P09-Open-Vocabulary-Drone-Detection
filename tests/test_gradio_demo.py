@@ -49,3 +49,28 @@ class TestDemoAssets(unittest.TestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(rows[0][1:], ["22.41%", "12.54%", "56.29%", "39.12%", "23.9"])
         self.assertEqual(rows[1][1:], ["18.73%", "11.75%", "50.25%", "34.05%", "659.2"])
+
+
+class TestInlineImages(unittest.TestCase):
+    def test_markup_embeds_jpeg_and_escapes_labels(self):
+        import base64
+        import io
+        import re
+
+        from PIL import Image
+
+        shown = gradio_demo.image_markup(Image.new("RGB", (40, 30)), '<Drone "sample">')
+        self.assertIn('alt="&lt;Drone &quot;sample&quot;&gt;"', shown)
+        data = re.search(r'data:image/jpeg;base64,([^"]+)', shown).group(1)
+        with Image.open(io.BytesIO(base64.b64decode(data))) as decoded:
+            self.assertEqual((decoded.format, decoded.size), ("JPEG", (40, 30)))
+        self.assertIn("data:image/png;base64,", gradio_demo.image_markup(
+            Image.new("RGB", (40, 30)), "chart", png=True
+        ))
+
+    def test_visible_boxes_change_the_pixels(self):
+        from PIL import Image
+
+        original = Image.new("RGB", (120, 100))
+        result = gradio_demo.annotated(original, [(0.9, "car", (20, 35, 90, 80))], "#33dcab")
+        self.assertNotEqual(original.getpixel((20, 55)), result.getpixel((20, 55)))

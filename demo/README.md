@@ -38,3 +38,5 @@ Setup logs are saved in `MyDrive/P09/runs/t4-v2/demo_logs/`. Disconnect the runt
 ## Verified preview
 
 [Local comparison screenshot](local-preview.png) and [startup log](local-startup.log). The screenshot uses Robby Van Arsdale’s Lodi Academy aerial sample and includes the second sample thumbnail credited above. Photo material is licensed CC BY-SA 4.0. The timings shown come from the local Linux CPU test with the downloaded Drive YOLOv8n weights and the pinned public GroundingDINO weights. Windows launch and the Colab tunnel require a run on the target runtime.
+
+The redesigned interface was also tested in Chromium behind a nested local proxy that blocked Gradio's file-serving URLs. [Detection screenshot](proxy-detections.png) · [Benchmark screenshot](proxy-benchmarks.png). This test used the saved YOLOv8n weights, the Drive processor files, and the pinned public GroundingDINO weights on Linux CPU.
