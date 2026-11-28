@@ -4,6 +4,7 @@
 /results/*
 !/results/.gitkeep
 !/results/audit/
+!/results/t4-v2/
 *.pt
 *.pth
 *.safetensors

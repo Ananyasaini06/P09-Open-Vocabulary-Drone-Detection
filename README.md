@@ -85,3 +85,22 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 P09_CONFIG="$run/config.json" \
 ```
 
 The T4 notebook and audit changes were implemented with OpenAI Codex assistance. Keep model files and the dataset in Drive or local storage. Only share measured tables, figures without identifying imagery, prediction logs, and configuration from the run.
+
+### Completed T4 results and downloadable model files
+
+The [verified t4-v2 results](results/t4-v2/README.md) cover all four detector/prompt rows on the archived 200 held-out images, including both per-class AP tables and the log-derived 40-epoch training curve.
+
+Download the following files from `MyDrive/P09/runs/t4-v2/` to a local folder and keep their relative paths:
+
+- `config.json`
+- `training/yolov8n/weights/best.pt` and optionally `last.pt` for the final epoch snapshot
+- `models/grounding-dino-tiny/` including `model.safetensors`, config, tokenizer and processor files. The matching public checkpoint revision is linked above.
+
+Install the model dependencies from `requirements.txt` and the UI dependencies from `requirements-demo.txt` while online. Then start the local comparison interface:
+
+```bash
+python -m pip install -r requirements-demo.txt
+python src/gradio_demo.py --run-dir /path/to/downloaded/t4-v2
+```
+
+Open the localhost link printed by Gradio. Upload an image, set a common score cutoff, and select **Compare models**. The interface shows rendered detections, counts, and milliseconds per model. After installation it uses local weights and serves the interface on loopback with sharing and analytics disabled. Add `--device cuda:0` when a compatible CUDA runtime is available.
